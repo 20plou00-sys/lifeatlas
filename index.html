@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>LifeAtlas · Учёт долгов</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#162f32;--green:#096657;--line:#dde5e1;--muted:#536865}
+body{margin:0;background:#f5f7f4;color:var(--ink);font:15px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main,header,footer{width:min(1100px,94%);margin:auto}
+header,.row,footer,nav,.tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,footer,.row{justify-content:space-between}
+header{padding:22px 0;border-bottom:1px solid var(--line)}
+.logo{font-size:24px;font-weight:750;letter-spacing:-1px;display:flex;align-items:center;gap:8px}
+h1,h2,p{margin:0}h1{font-size:clamp(25px,4vw,36px);letter-spacing:-1.3px}h2{font-size:23px;letter-spacing:-.6px}
+main{padding:32px 0}button,input,textarea,select{font:inherit;color:inherit;padding:10px 14px;border:1px solid #cdd9d4;background:white;border-radius:10px;max-width:100%}
+button,select{cursor:pointer}button{font-weight:600;font-size:14px}
+button:hover{background:#e6f1eb}button:focus-visible,input:focus,select:focus,textarea:focus{outline:3px solid #e99c3e;outline-offset:2px}
+.primary,button[aria-pressed=true]{background:var(--green);color:white;border-color:var(--green)}
+.primary:hover{background:#084b42}
+small,footer,.sub{color:var(--muted);font-size:13px}
+.summary{display:grid;grid-template-columns:1.45fr 1fr 1fr;gap:15px;margin:22px 0 30px}
+.card,section{background:white;border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.card{padding:24px;position:relative;isolation:isolate}
+.card:first-child{background:#103e3b;color:white}
+.card svg{position:absolute;right:0;bottom:0;z-index:-1}
+.card strong{display:block;font-size:clamp(22px,2.5vw,33px);letter-spacing:-1px;margin:9px 0;overflow-wrap:anywhere}
+.card span{font-size:13px}.late{color:#a93f29}.paid{color:var(--green)}
+nav{margin:16px 0}nav button{border:0;background:transparent}nav input{margin-left:auto}
+.entry{display:grid;grid-template-columns:minmax(0,2fr) 1.1fr 1fr 1.3fr 12px;gap:14px;align-items:center;padding:18px 22px;text-align:left;width:100%;border:none;border-radius:0;overflow-wrap:anywhere}
+.entry+.entry{border-top:1px solid var(--line)}
+.entry small{font-weight:400;display:block}
+.head{background:#edf1ef;color:var(--muted);font-size:12px;padding-block:12px}
+.chip{width:fit-content;background:#edf2f4;font-size:12px;padding:5px 10px;border-radius:20px}
+.chip.late{background:#ffede7}.chip.paid{background:#def5ea}.chip.soon{background:#fff2cd;color:#83530c}
+.money{text-align:right}.empty{padding:50px 15px;text-align:center}.empty p{margin:10px auto 20px;max-width:440px}
+footer{padding-bottom:26px}dialog{border:0;border-radius:18px;padding:24px;color:inherit;width:min(500px,94vw);max-height:90dvh;overflow:auto;overflow-wrap:anywhere}
+dialog::backdrop{background:#0d282a88}
+form,label{display:grid;gap:6px}form{gap:14px;margin-top:16px}label{font-size:14px}
+textarea{resize:vertical}dialog p{margin:14px 0;white-space:pre-wrap}
+hr{border:0;border-top:1px solid var(--line);margin:18px 0}
+#notice{background:#fff1ca;border-radius:10px;padding:12px;margin-bottom:18px}
+#paper,[hidden]{display:none!important}
+@media(max-width:760px){
+.summary{grid-template-columns:1fr 1fr;gap:8px;margin:16px 0}.card{padding:14px}.card:first-child{grid-column:span 2}.card:first-child strong{font-size:30px}
+header{padding:12px 0}main{padding:20px 0}.tools,nav{gap:4px}button,select{padding:9px;font-size:13px}
+nav input{width:100%;order:-1;margin-bottom:8px}.entry{grid-template-columns:1fr 1fr;gap:6px;padding:14px}.entry span:nth-child(2){grid-area:2/1}.entry .chip{justify-self:end}.entry i,.head{display:none}
+}
+@media print{body{background:white}body>*:not(#paper){display:none!important}#paper{display:block!important;white-space:pre-wrap;overflow-wrap:anywhere;font:14pt/1.6 sans-serif}}
+</style>
+<header>
+<div class="logo"><svg width="37" height="37" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#096657"/><path d="M7 30L19 9L32 30H24L19 21L14 30Z" fill="#cdeda9"/></svg>LifeAtlas</div>
+<div class="tools"><button id="demo">Демо</button><button id="backup">Скачать копию</button><button id="restore">Импорт</button><input type="file" id="file" hidden accept=".json"></div>
+</header>
+<main>
+<div id="notice" role="status" hidden></div>
+<div class="row"><h1>Долговая книга</h1><div class="tools"><select id="currency" aria-label="Валюта"></select><button class="primary" id="add">＋ Новая запись</button></div></div>
+<div class="summary" id="summary" aria-live="polite"></div>
+<div class="row"><select id="side" aria-label="Направление"><option value="in">Мне должны</option><option value="out">Я должен</option></select><small id="counter"></small></div>
+<nav aria-label="Фильтр записей"><button data-status="all">Все</button><button data-status="late">Просрочено</button><button data-status="soon">Скоро</button><button data-status="paid">Закрыто</button><input id="search" type="search" aria-label="Поиск" placeholder="Поиск по имени или заметке"></nav>
+<section id="list" aria-label="Записи"></section>
+</main>
+<footer><span>LifeAtlas 0.1.0 · Записи хранятся в этом браузере без шифрования</span><button id="help">Как пользоваться</button></footer>
+<dialog id="modal" aria-labelledby="title"><div class="row"><h2 id="title"></h2><button id="close" aria-label="Закрыть">✕</button></div><div id="body"></div><p id="error" role="alert" class="late"></p></dialog>
+<article id="paper"></article>
+<script id="core">
+'use strict';
+const currencies = ['KZT','TRY','USD','EUR','RUB'];
+const limit = 999999999999;
+function check(condition, message='Некорректная резервная копия') {
+  if (!condition) throw Error(message);
+}
+function cents(value) {
+  const s = value.trim().replace(',', '.');
+  check(/^\d{1,10}(\.\d{1,2})?$/.test(s),'Введите сумму без пробелов, до двух знаков после запятой.');
+  const [whole,part=''] = s.split('.');
+  const result = Number(whole)*100 + Number(part.padEnd(2,'0'));
+  check(result>0,'Сумма должна быть больше нуля.');
+  return result;
+}
+function dateOK(s) {
+  return typeof s==='string' && /^[1-9]\d{3}-\d\d-\d\d$/.test(s)
+    && Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0,10)===s;
+}
+function shift(day, days) {
+  return new Date(Date.parse(day)+days*86400000).toISOString().slice(0,10);
+}
+function left(d) {return d.payments.reduce((sum,p)=>sum-p.amount,d.amount)}
+function status(d,day) {
+  if (!left(d)) return 'paid';
+  if (d.due<day) return 'late';
+  return d.due<=shift(day,7)?'soon':'open';
+}
+function validate(book) {
+  check(book?.format==='lifeatlas-1' && Array.isArray(book.rows) && book.rows.length<=5000);
+  const ids=new Set();
+  for (const d of book.rows) {
+    check(typeof d?.id==='string' && /^[a-zA-Z0-9-]{1,64}$/.test(d.id) && !ids.has(d.id));
+    ids.add(d.id);
+    check(typeof d.name==='string' && d.name.trim() && d.name.length<=100);
+    check(typeof d.note==='string' && d.note.length<=500);
+    check(['in','out'].includes(d.side) && currencies.includes(d.currency) && dateOK(d.due));
+    check(Number.isSafeInteger(d.amount) && d.amount>0 && d.amount<=limit);
+    check(Array.isArray(d.payments) && d.payments.length<=1000);
+    let balance=d.amount;
+    for(const p of d.payments) {
+      check(dateOK(p?.day) && Number.isSafeInteger(p.amount) && p.amount>0 && p.amount<=balance,
+        'Проверьте дату и сумму платежа. Платёж не может превышать остаток.');
+      balance-=p.amount;
+    }
+  }
+  return book.rows;
+}
+function group(rows,currency,side) {
+  return rows.filter(d=>d.currency===currency && d.side===side);
+}
+function totals(rows,day) {
+  const sum=state=>rows.reduce((n,d)=>n+(!state||status(d,day)===state?left(d):0),0);
+  return [sum(),sum('late'),sum('soon')];
+}
+</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const modal=$('modal'), key='lifeatlas.v1';
+const states={paid:'Закрыто',late:'Просрочено',soon:'Скоро',open:'В срок'};
+const direction={in:'Мне должны',out:'Я должен'};
+const today=()=>{const now=new Date();return new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,10)};
+const date=s=>s.split('-').reverse().join('.');
+const money=(n,c=$('currency').value)=>new Intl.NumberFormat('ru-RU',{style:'currency',currency:c}).format(Math.floor(n/100)+'.'+String(n%100).padStart(2,'0'));
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const pack=rows=>({format:'lifeatlas-1',rows});
+let rows=[],demo=false,filter='all',snapshot=null,blocked=false;
+$('currency').innerHTML=currencies.map(c=>'<option>'+c+'</option>').join('');
+function load() {
+  try {
+    snapshot=localStorage.getItem(key);
+    rows=snapshot===null?[]:validate(JSON.parse(snapshot));
+    blocked=false;
+  } catch {blocked=true;rows=[]}
+}
+function save(next) {
+  const book=pack(next);
+  validate(book);
+  if(!demo) {
+    check(!blocked,'Хранилище недоступно. Изменения отключены.');
+    check(localStorage.getItem(key)===snapshot,'Записи изменились в другой вкладке. Обновите страницу.');
+    const raw=JSON.stringify(book);
+    check(new Blob([raw]).size<=4500000,'Книга слишком велика. Скачайте копию.');
+    try {localStorage.setItem(key,raw)} catch {throw Error('Браузер не сохранил данные. Проверьте свободное место.')}
+    snapshot=raw;
+  }
+  rows=next;
+  modal.close();
+  render();
+}
+function reset(d) {
+  $('currency').value=d?.currency||'KZT';
+  $('side').value=d?.side||'in';
+  $('search').value='';
+  filter='all';
+  render();
+}
+function render() {
+  const day=today(), items=group(rows,$('currency').value,$('side').value);
+  $('notice').hidden=!demo&&!blocked;
+  $('notice').textContent=demo?'Деморежим · Вымышленные данные. Изменения исчезнут при выходе.':'Не удалось прочитать хранилище. Запись отключена, исходные данные сохранены без изменений.';
+  $('demo').textContent=demo?'Выйти из демо':'Демо';
+  for(const id of ['backup','restore','add']) $(id).disabled=!demo&&blocked;
+  const lines=Array.from({length:26},(_,i)=>'<path d="M0 '+(170-i*4)+' Q75 '+(175-i*5)+' 122 '+(88-i*2)+' T270 '+(60-i*5)+'"/>').join('');
+  $('summary').innerHTML=totals(items,day).map((n,i)=>'<div class="card">'+
+    (i?'':'<svg aria-hidden="true" width="240" height="150" fill="none" stroke="#a8eac2" opacity=".22">'+lines+'</svg>')+
+    ['Остаток · '+direction[$('side').value].toLowerCase(),'Просрочено','Ближайшие сроки'][i]+
+    '<strong class="'+(i===1&&n?'late':'')+'">'+money(n)+'</strong><span>'+
+    ['На '+date(day),'Срок уже прошёл','Сегодня и ещё 7 дней'][i]+'</span></div>').join('');
+  document.querySelectorAll('[data-status]').forEach(b=>b.setAttribute('aria-pressed',filter===b.dataset.status));
+  const q=$('search').value.trim().toLowerCase();
+  const found=items.filter(d=>(filter==='all'||status(d,day)===filter)&&(d.name+' '+d.note).toLowerCase().includes(q))
+    .sort((a,b)=>Number(!left(a))-Number(!left(b))||a.due.localeCompare(b.due));
+  $('counter').textContent='Показано '+found.length+' из '+items.length+' · В книге '+rows.length;
+  $('list').innerHTML=found.length?'<div class="entry head"><span>Контрагент</span><span>Срок оплаты</span><span>Статус</span><span class="money">Остаток</span></div>'+
+    found.map(d=>{
+      const s=status(d,day);
+      return '<button class="entry" data-id="'+d.id+'"><span>'+esc(d.name)+'<small>'+esc(d.note.slice(0,38))+'</small></span><span>'+date(d.due)+'</span><span class="chip '+s+'">'+(s==='soon'&&d.due===day?'Сегодня':states[s])+'</span><span class="money">'+money(left(d))+'<small>из '+money(d.amount)+'</small></span><i>›</i></button>';
+    }).join(''):
+    '<div class="empty"><h2>'+(rows.length?'Записей по фильтру нет':'Первая запись')+'</h2><p>'+(rows.length?'Проверьте валюту, направление и строку поиска.':'Укажите, кто кому должен, сумму и дату возврата. Или посмотрите, как работает книга на примере.')+'</p><button id="start">'+(rows.length?'Показать первую запись':'Открыть демо')+'</button></div>';
+  if($('start')) $('start').onclick=()=>rows.length?reset(rows[0]):$('demo').click();
+}
+function show(title,html,submit) {
+  $('title').textContent=title;
+  $('body').innerHTML=html;
+  $('error').textContent='';
+  if(submit) $('body').querySelector('form').onsubmit=e=>{
+    e.preventDefault();
+    try {submit(Object.fromEntries(new FormData(e.target)))}
+    catch(err){$('error').textContent=err.message}
+  };
+  if(!modal.open) modal.showModal();
+}
+function edit(d) {
+  const options=(obj,v)=>Object.entries(obj).map(([k,s])=>'<option value="'+k+'" '+(k===v?'selected':'')+'>'+s+'</option>').join('');
+  const locked=d?.payments.length;
+  show(d?'Изменить запись':'Новая запись','<form>'+
+    '<label>Контрагент<input name="name" required maxlength="100" value="'+esc(d?.name||'')+'"></label>'+
+    (locked?'<small>Сумма, валюта и направление закреплены после первого платежа.</small>':
+    '<label>Направление<select name="side">'+options(direction,d?.side||$('side').value)+'</select></label>'+
+    '<label>Валюта<select name="currency">'+options(Object.fromEntries(currencies.map(c=>[c,c])),d?.currency||$('currency').value)+'</select></label>'+
+    '<label>Сумма<input inputmode="decimal" required name="amount" value="'+(d?d.amount/100:'')+'"></label>')+
+    '<label>Срок оплаты<input required type="date" name="due" value="'+(d?.due||shift(today(),7))+'"></label>'+
+    '<label>Заметка<textarea name="note" maxlength="500">'+esc(d?.note||'')+'</textarea></label>'+
+    '<button class="primary">Сохранить</button></form>',f=>{
+      check(f.name.trim(),'Укажите контрагента.');
+      const entry={...d,...f,name:f.name.trim(),amount:locked?d.amount:cents(f.amount),
+        payments:d?.payments||[],id:d?.id||crypto.getRandomValues(new Uint32Array(4)).join('-')};
+      save(d?rows.map(x=>x===d?entry:x):[...rows,entry]);
+      reset(entry);
+    });
+}
+function detail(d) {
+  const m=n=>money(n,d.currency);
+  const lines=[direction[d.side]+' · '+m(d.amount),'Срок оплаты  '+date(d.due),d.note,
+    'Остаток  '+m(left(d)),'','Платежи',...d.payments.map(p=>date(p.day)+'   '+m(p.amount))];
+  if(!d.payments.length) lines.push('Пока нет платежей');
+  show(d.name,'<p>'+esc(lines.join('\n'))+'</p>'+
+    (left(d)?'<form><label>Сумма платежа<input required inputmode="decimal" name="amount" value="'+left(d)/100+'"></label>'+
+    '<label>Дата платежа<input type="date" name="day" required max="'+today()+'" value="'+today()+'"></label><button class="primary">Записать платёж</button></form>':'')+
+    '<hr><div class="tools"><button id="edit">Изменить</button><button id="print">Печать / PDF</button>'+
+    (d.payments.length?'<button id="undo">Отменить последний платёж</button>':'')+
+    '<button id="remove" class="late">Удалить</button></div>',left(d)?f=>{
+      check(f.day<=today(),'Укажите дату не позднее сегодняшней.');
+      const next={...d,payments:[...d.payments,{day:f.day,amount:cents(f.amount)}]};
+      save(rows.map(x=>x===d?next:x));
+      detail(next);
+    }:null);
+  $('edit').onclick=()=>edit(d);
+  $('print').onclick=()=>{
+    $('paper').textContent=(demo?'ДЕМО · ':'')+'LifeAtlas · Выписка от '+date(today())+'\n'+d.name+'\n\n'+lines.join('\n')+'\n\nЗапись владельца книги. Подписи сторон отсутствуют.';
+    modal.close();window.print();$('paper').textContent='';
+  };
+  function confirmChange(question,next) {
+    show(question,'<p>'+esc(d.name)+'</p><form><button class="primary">Подтвердить</button><button type="button" id="cancel">Назад</button></form>',()=>save(next));
+    $('cancel').onclick=()=>detail(d);
+  }
+  $('remove').onclick=()=>confirmChange('Удалить запись и все платежи?',rows.filter(x=>x!==d));
+  if($('undo')) $('undo').onclick=()=>confirmChange('Отменить платёж '+m(d.payments.at(-1).amount)+'?',rows.map(x=>x===d?{...x,payments:x.payments.slice(0,-1)}:x));
+}
+$('list').onclick=e=>{
+  const button=e.target.closest('[data-id]');
+  if(button) detail(rows.find(d=>d.id===button.dataset.id));
+};
+$('add').onclick=()=>edit();
+$('close').onclick=()=>modal.close();
+$('currency').onchange=$('side').onchange=$('search').oninput=render;
+document.querySelectorAll('[data-status]').forEach(b=>b.onclick=()=>{filter=b.dataset.status;render()});
+$('demo').onclick=()=>{
+  demo=!demo;
+  if(demo) {
+    rows=[['Студия «Маяк»','Съёмка каталога',125000,-3,45000],['Ателье «Лён»','Дизайн упаковки',56000,0],['Кофейня «Сад»','Весеннее меню',92000,5],['Бюро «Волна»','Иллюстрации',70000,16],['Типография «Лист»','Печать',32000,-6,32000],['Мастерская «Луч»','Аренда света',15000,2]]
+      .map(([name,note,a,days,p],i)=>({name,note,id:'demo-'+i,side:i===5?'out':'in',currency:'KZT',amount:a*100,due:shift(today(),days),payments:p?[{day:shift(today(),-7),amount:p*100}]:[]}));
+  } else load();
+  reset(rows[0]);
+};
+$('backup').onclick=()=>{
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(pack(rows))],{type:'application/json'}));
+  a.download='lifeatlas-'+(demo?'demo-':'')+today()+'.json';
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+};
+$('restore').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+  const file=e.target.files[0], mode=demo;
+  if(!file)return;
+  e.target.value='';
+  try {
+    check(file.size<=4500000,'Лимит размера копии — 4,5 МБ.');
+    const imported=validate(JSON.parse(await file.text()));
+    check(mode===demo&&!modal.open,'Повторите импорт.');
+    show('Заменить всю книгу?','<p>В копии записей — '+imported.length+'. Текущие записи во всех валютах ('+rows.length+') будут заменены. Сначала сохраните копию, если хотите их оставить.</p><form><button class="primary">Заменить записи</button><button type="button" id="cancel">Отмена</button></form>',()=>{
+      save(imported);reset(rows[0]);
+    });
+    $('cancel').onclick=()=>modal.close();
+  } catch {show('Импорт отменён','<p>Проверьте формат LifeAtlas, даты и суммы. Размер файла до 4,5 МБ. Текущая книга не изменена.</p>')}
+};
+$('help').onclick=()=>show('Как пользоваться','<p>Выберите валюту и направление. Нажмите «Новая запись». Откройте строку для оплаты, изменения или печати выписки.</p><p>Сводка охватывает все записи выбранной валюты и направления. Поиск и статусы меняют только список. Сроки определяются по календарю устройства, уведомления не отправляются.</p><p>Данные хранятся только здесь. Скачивайте копию JSON перед переносом, обновлением или очисткой браузера. Файл содержит все записи открытым текстом. Демо работает отдельно.</p>');
+load();reset(rows[0]);
+let lastDay=today();
+setInterval(()=>{if(!modal.open && lastDay!==today()){lastDay=today();render()}},60000);
+</script>
+</html>
