@@ -1,60 +1,44 @@
-# LifeAtlas · 0.1.0
+# LifeAtlas
 
-A small, offline receivables and payables ledger for freelancers and small businesses.
-Russian interface. One HTML file, no runtime dependencies, accounts or analytics.
+**Türkçe** · [English](docs/en.md) · [Русский](docs/ru.md)
 
-LifeAtlas помогает вести долги клиентов и собственные обязательства. Например, если клиент оплатил 45 000 ₸ из 125 000 ₸, в книге останется 80 000 ₸. Если срок прошёл, в просрочку попадёт только остаток.
+Küçük işletmeler ve serbest çalışanlar için çevrimdışı borç ve alacak defteri. Tek bir HTML dosyasıyla çalışır. Hesap açmanız veya sunucu kurmanız gerekmez.
 
-## Запуск
+**[LifeAtlas’ı indir (.zip)](https://github.com/20plou00-sys/lifeatlas/archive/refs/heads/main.zip)** · [Sürüm notları](CHANGELOG.md) · [Katkıda bulun](CONTRIBUTING.md) · [MIT](LICENSE)
 
-1. Скачайте [архив проекта](https://github.com/20plou00-sys/lifeatlas/archive/refs/heads/main.zip) и распакуйте его.
-2. Откройте **index.html** в современном браузере. Сборка и подключение к интернету не нужны.
-3. Нажмите **Демо**. В примере шесть вымышленных записей. Откройте любую строку и проведите платёж. Выйдите из демо, чтобы вернуться к своим данным.
+> **0.1.0 sürümünün arayüzü Rusçadır.** Aşağıdaki tablo, ilk kaydınızı oluştururken kullanacağınız düğmeleri gösterir.
 
-For English readers, download the archive, extract it and open **index.html**. Select **Демо** for disposable sample data. **Скачать копию** exports all entries as unencrypted JSON. **Импорт** replaces the entire ledger after confirmation.
+![LifeAtlas demo ekranı. Örnek kayıtlar Kazakistan tengesi cinsinden gösteriliyor.](docs/demo.jpg)
 
-## Работа с книгой
+## İlk kaydınızı oluşturun
 
-- Выберите «Мне должны» или «Я должен» и валюту. KZT, TRY, USD, EUR и RUB учитываются раздельно, без конвертации. Сводка учитывает направление и валюту. Поиск и статус фильтруют строки.
-- В «Новой записи» укажите контрагента, сумму, срок и при желании заметку. Десятичный разделитель — точка или запятая. Суммы хранятся в целых сотых единицы валюты.
-- Откройте запись. В поле суммы уже стоит остаток. Для частичного платежа уменьшите сумму. После оплаты можно отменить последний введённый платёж. Чтобы изменить валюту, направление или начальную сумму, сначала отмените все платежи.
-- «Скоро» включает сегодня и следующие семь календарных дней по часам устройства. Завтра непогашенная запись со сроком сегодня станет просроченной. Фоновых уведомлений нет.
-- «Печать / PDF» открывает системный диалог печати одной записи. Для файла выберите сохранение в PDF, если браузер его поддерживает. Это односторонняя выписка без электронных подписей.
+1. ZIP dosyasını açın. İçindeki **index.html** dosyasını tarayıcınızda çalıştırın.
+2. **Демо** düğmesiyle örnek kayıtları inceleyin. Kendi kayıtlarınızı girmeden önce **Выйти из демо** ile çıkın.
+3. Para birimini **TRY** olarak seçin. **Мне должны** ile alacaklarınızı, **Я должен** ile borçlarınızı görüntüleyin.
+4. **Новая запись** düğmesine basın. Bir takma ad, tutar ve vade tarihi girin. **Сохранить** ile kaydedin.
 
-## Хранение и перенос
+Örneğin bir müşteri 3.500 TL tutarındaki borcunun 1.000 TL’sini ödediğinde, ilgili satırı açıp ödeme alanına `1000` yazın. **Записать платёж** düğmesine bastığınızda kalan tutar 2.500 TL olur. Vade geçtiğinde yalnızca kalan tutar gecikmiş olarak görünür.
 
-Данные записываются в localStorage под ключом lifeatlas.v1. Браузер может ограничивать хранение для локальных файлов. Перемещение файла, смена профиля, приватный режим или очистка данных могут сделать записи недоступными. Работайте в одной вкладке. Для стабильного локального адреса можно запустить из папки программы
+| Ekrandaki ifade | Anlamı |
+| --- | --- |
+| Скоро | Bugün ve sonraki yedi gün içinde vadesi gelenler |
+| Просрочено | Vadesi geçmiş kayıtlar |
+| Закрыто | Tamamı ödenmiş kayıtlar |
+| Отменить последний платёж | Son girilen ödemeyi geri al |
+| Печать / PDF | Tek kaydı yazdır veya PDF olarak kaydet |
+| Скачать копию | Tüm kayıtları JSON olarak yedekle |
+| Импорт | Mevcut defteri yedekle değiştir |
 
-```sh
-python -m http.server 8080 --bind 127.0.0.1
-```
+## Verileriniz nerede?
 
-Открывайте [localhost](http://127.0.0.1:8080/) по тому же адресу. При переходе с локального файла перенесите записи через копию. Не кладите копии в папку сервера.
+Kayıtlar bu tarayıcının yerel depolama alanında tutulur. Uygulama veri göndermez. TRY, EUR, USD, KZT ve RUB bakiyeleri ayrı hesaplanır. Filtreler listeyi değiştirir. Üstteki toplamlar seçilen para birimi ve işlem yönündeki tüm kayıtları kapsar.
 
-**Данные и копии не зашифрованы.** Используйте устройство с ограниченным доступом и псевдонимы. Не вводите паспортные данные, банковские реквизиты и секреты. Приложение не отправляет записи на GitHub. Не прикладывайте реальные книги к публичным обращениям.
+> **Kayıtlar ve yedekler şifrelenmez.** Dosyayı taşımadan, tarayıcı verilerini silmeden veya sürümü güncellemeden önce yedek alın. İçe aktarma tüm defteri değiştirir. Kimlik veya kart bilgisi girmeyin.
 
-1. Выйдите из демо и нажмите «Скачать копию». Сохраните JSON в защищённом месте. Делайте это регулярно и перед обновлением.
-2. Перед восстановлением сохраните текущую книгу отдельно. Нажмите «Импорт» и выберите собственный JSON.
-3. Проверьте количество записей. После подтверждения копия **заменит все валюты и оба направления**. Отмены замены нет.
+Bu sürüm tek kişinin tuttuğu bir defterdir. Para transferi, kredi tahsisi, karşı taraf onayı ve elektronik imza özellikleri yoktur.
 
-Формат lifeatlas-1 содержит массив rows. Ограничения первой версии — 5 000 записей, до 1 000 платежей на запись, 4,5 МБ на книгу или меньше при ограничениях браузера. Общей базы, синхронизации и подписания соглашений пока нет.
+## Geliştirme
 
-## Разработка и тесты
+[Kurulum ve testler](CONTRIBUTING.md) · [Güvenlik ve veri koruma](SECURITY.md) · [Hata bildir](https://github.com/20plou00-sys/lifeatlas/issues/new/choose)
 
-Весь исходный код находится в index.html. Блок core содержит расчёты и проверку импорта, следующий блок отвечает за интерфейс и хранение. Для модульных тестов используйте Node.js 22 или новее.
-
-```sh
-node --test tests/core.test.cjs
-```
-
-Для отдельного браузерного теста в изолированном окружении Python 3.11+ установите Playwright и Chromium.
-
-```sh
-python -m pip install playwright
-python -m playwright install chromium
-python tests/browser.py
-```
-
-Можно передать путь к установленному Chromium через переменную окружения CHROMIUM_BIN. Тест работает на временном профиле и вымышленных данных.
-
-См. [правила участия](CONTRIBUTING.md) и [лицензию MIT](LICENSE).
+Yalnızca kurgusal örnekler paylaşın. Gerçek müşteri kayıtlarını ve yedeklerinizi GitHub’a yüklemeyin.
